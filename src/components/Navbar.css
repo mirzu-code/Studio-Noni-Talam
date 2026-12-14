@@ -32,20 +32,25 @@
   transform: translateY(-1px);
 }
 
-.brand-logo-circle {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #047857 0%, #10B981 50%, #D4AF37 100%);
+.brand-logo-badge {
+  height: 46px;
+  padding: 4px 9px;
+  border-radius: 12px;
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
   border: 2px solid #D4AF37;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
-.brand-leaf-icon {
-  font-size: 1.4rem;
+.brand-logo-img {
+  height: 100%;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .brand-info {

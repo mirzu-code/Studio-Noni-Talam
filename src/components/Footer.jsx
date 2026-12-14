@@ -6,6 +6,13 @@ const Footer = () => {
     <footer className="footer">
       <div className="container footer-container">
         <div className="footer-box">
+          <div className="footer-logo-badge">
+            <img
+              src="/logo-noni-talam.jpg"
+              alt="Studio Noni Talam Logo"
+              className="footer-logo-img"
+            />
+          </div>
           <h3>Studio Noni Talam</h3>
           <p>Pakar bimbingan masakan kuih talam tradisional dengan teknik rahsia warisan turun-temurun.</p>
           <div className="social-links">

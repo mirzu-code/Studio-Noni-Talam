@@ -19,8 +19,12 @@ const Navbar = () => {
       <div className="navbar-container">
         {/* Brand / Logo */}
         <Link to="/" className="navbar-brand">
-          <div className="brand-logo-circle">
-            <span className="brand-leaf-icon">🍃</span>
+          <div className="brand-logo-badge">
+            <img
+              src="/logo-noni-talam.jpg"
+              alt="Noni Talam Logo"
+              className="brand-logo-img"
+            />
           </div>
           <div className="brand-info">
             <span className="brand-name">NONI TALAM</span>
