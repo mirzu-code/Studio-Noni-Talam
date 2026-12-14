@@ -53,6 +53,7 @@ const AdminLearningTab = () => {
     description: '',
     category: 'Asas Kuih Talam',
     video_url: '',
+    tiktok_video_id: '',
     thumbnail_url: '',
     duration: '',
     is_published: true,
@@ -282,6 +283,7 @@ const AdminLearningTab = () => {
         ...prev,
         title: prev.title || meta.title || `Video TikTok ${meta.authorName || '@nonitalam'}`,
         thumbnail_url: prev.thumbnail_url || meta.thumbnailUrl || '',
+        tiktok_video_id: prev.tiktok_video_id || meta.videoId || extractTikTokVideoId(targetUrl),
         category: prev.category === 'Asas Kuih Talam' ? 'TikTok Update' : prev.category,
       }));
       showStatus('success', 'Maklumat video TikTok berjaya diambil.');
@@ -304,7 +306,7 @@ const AdminLearningTab = () => {
       let finalVideoUrl = draft.video_url.trim();
       let finalThumbnailUrl = draft.thumbnail_url.trim();
       let finalTitle = draft.title.trim();
-      let tiktokVideoId = '';
+      let tiktokVideoId = draft.tiktok_video_id?.trim() || '';
 
       if (uploadMode === 'upload') {
         if (!videoFile) {
@@ -344,13 +346,11 @@ const AdminLearningTab = () => {
 
         if (uploadMode === 'tiktok' || isTikTokUrl(finalVideoUrl)) {
           tiktokVideoId = extractTikTokVideoId(finalVideoUrl);
-          if (!finalThumbnailUrl) {
-            const meta = await fetchTikTokOEmbed(finalVideoUrl);
-            if (meta) {
-              finalThumbnailUrl = meta.thumbnailUrl || '';
-              tiktokVideoId = tiktokVideoId || meta.videoId || '';
-              if (!finalTitle) finalTitle = meta.title || 'Video TikTok Noni Talam';
-            }
+          const meta = await fetchTikTokOEmbed(finalVideoUrl);
+          if (meta) {
+            if (!finalThumbnailUrl) finalThumbnailUrl = meta.thumbnailUrl || '';
+            tiktokVideoId = draft.tiktok_video_id?.trim() || tiktokVideoId || meta.videoId || '';
+            if (!finalTitle) finalTitle = meta.title || 'Video TikTok Noni Talam';
           }
         }
       }
@@ -387,6 +387,7 @@ const AdminLearningTab = () => {
         description: '',
         category: 'Asas Kuih Talam',
         video_url: '',
+        tiktok_video_id: '',
         thumbnail_url: '',
         duration: '',
         is_published: true,
@@ -699,7 +700,13 @@ const AdminLearningTab = () => {
                     type="url"
                     style={{ ...fieldStyle, marginTop: 0, flex: 1, minWidth: '240px' }}
                     value={draft.video_url}
-                    onChange={(e) => setDraft((d) => ({ ...d, video_url: e.target.value }))}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        video_url: e.target.value,
+                        tiktok_video_id: '',
+                      }))
+                    }
                     placeholder={
                       uploadMode === 'tiktok'
                         ? 'https://www.tiktok.com/@nonitalam/video/...'

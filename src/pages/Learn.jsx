@@ -5,6 +5,7 @@ import {
   DEFAULT_TIKTOK_SETTINGS,
   extractTikTokVideoId,
   extractYouTubeEmbedUrl,
+  fetchTikTokOEmbed,
   fetchTikTokProfileFeed,
   isTikTokUrl,
   normalizeTikTokHandle,
@@ -30,6 +31,7 @@ const Learn = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [liveCheckResult, setLiveCheckResult] = useState(null);
+  const [resolvedTikTokId, setResolvedTikTokId] = useState('');
 
   const primaryHandle = normalizeTikTokHandle(tiktokSettings.tiktok_handle) || 'nonitalam';
   const studioHandle =
@@ -240,10 +242,31 @@ const Learn = () => {
     liveCheckResult?.liveUrl ||
     `https://www.tiktok.com/@${primaryHandle}/live`;
 
+  useEffect(() => {
+    const url = activePlayerVideo?.video_url;
+    const storedId =
+      activePlayerVideo?.tiktok_video_id || extractTikTokVideoId(url);
+
+    setResolvedTikTokId(storedId);
+    if (!url || storedId || !isTikTokUrl(url)) return undefined;
+
+    let isMounted = true;
+    fetchTikTokOEmbed(url).then((meta) => {
+      if (isMounted && meta?.videoId) setResolvedTikTokId(meta.videoId);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activePlayerVideo?.id, activePlayerVideo?.video_url, activePlayerVideo?.tiktok_video_id]);
+
   const renderVideoPlayer = (video) => {
     if (!video) return null;
 
-    const tiktokId = video.tiktok_video_id || extractTikTokVideoId(video.video_url);
+    const tiktokId =
+      video.tiktok_video_id ||
+      extractTikTokVideoId(video.video_url) ||
+      (activePlayerVideo?.id === video.id ? resolvedTikTokId : '');
     if (video.source_type === 'tiktok' || isTikTokUrl(video.video_url)) {
       if (tiktokId) {
         return (
