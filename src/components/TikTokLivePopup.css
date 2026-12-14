@@ -1,0 +1,220 @@
+.live-floating-pill {
+  position: fixed;
+  left: 20px;
+  bottom: 24px;
+  z-index: 1090;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.72rem 1.15rem;
+  border: 2px solid #fbbf24;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #b91c1c, #ef4444);
+  color: #ffffff;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(220, 38, 38, 0.42);
+  animation: liveFloatPulse 2s infinite;
+}
+
+.live-floating-pill:hover {
+  transform: translateY(-2px);
+}
+
+.live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.8);
+  animation: liveDotPing 1.4s infinite;
+}
+
+.live-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  animation: fadeIn 0.25s ease;
+}
+
+.live-popup-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  background: linear-gradient(180deg, #0f172a 0%, #064e3b 100%);
+  border: 2px solid #d4af37;
+  border-radius: 22px;
+  padding: 2rem 1.75rem 1.75rem;
+  text-align: center;
+  color: #f8fafc;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.5);
+  animation: livePopScale 0.28s ease;
+}
+
+.live-popup-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.live-popup-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.live-popup-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  margin-bottom: 1.15rem;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.45);
+}
+
+.live-popup-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 2px solid #d4af37;
+  border-radius: 14px;
+  padding: 8px 16px;
+  margin-bottom: 1rem;
+}
+
+.live-popup-logo {
+  height: 54px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.live-popup-card h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.55rem;
+  color: #fef08a;
+  margin: 0 0 0.65rem;
+  line-height: 1.25;
+}
+
+.live-popup-subtitle {
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: #e2e8f0;
+  margin: 0 0 1rem;
+}
+
+.live-popup-viewers {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  margin: 0 0 1.25rem;
+}
+
+.live-popup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.live-popup-watch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1.25rem;
+  border-radius: 12px;
+  background: #000000;
+  border: 1.5px solid #d4af37;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.96rem;
+  text-decoration: none;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.live-popup-watch-btn:hover {
+  background: #111827;
+  transform: translateY(-2px);
+}
+
+.live-popup-later-btn {
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: #cbd5e1;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.live-popup-later-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+@keyframes liveDotPing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.85);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(255, 255, 255, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+  }
+}
+
+@keyframes liveFloatPulse {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes livePopScale {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 600px) {
+  .live-floating-pill {
+    left: 12px;
+    bottom: 18px;
+    font-size: 0.72rem;
+    padding: 0.6rem 0.9rem;
+  }
+}

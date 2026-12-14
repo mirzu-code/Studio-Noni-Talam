@@ -10,7 +10,7 @@ const Navbar = () => {
     { path: '/', label: 'Studio', badge: 'Bengkel' },
     { path: '/tempah-kuih', label: 'Tempah Kuih', badge: 'Siap Loyang' },
     { path: '/product', label: 'Product', badge: 'TikTok Shop' },
-    { path: '/learn', label: 'Learn', badge: 'Video & Game' },
+    { path: '/learn', label: 'Learn', badge: 'Video & TikTok' },
     { path: '/admin', label: 'Admin', badge: 'Portal' }
   ];
 

@@ -10,6 +10,7 @@ import Admin from './pages/Admin';
 import Footer from './components/Footer';
 import ScrollToTop from './components/ScrollToTop';
 import ChatWidget from './components/ChatWidget';
+import TikTokLivePopup from './components/TikTokLivePopup';
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
         <Footer />
       </div>
       <ChatWidget />
+      <TikTokLivePopup />
     </Router>
   );
 }

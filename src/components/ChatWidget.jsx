@@ -20,8 +20,8 @@ const quickQuestions = {
     'How do I contact you?'
   ],
   '/learn': [
-    'How does the kuih-making game work?',
-    'Are there kuih talam tutorials?',
+    'What videos are on the Learn page?',
+    'How do I watch Noni Talam TikTok updates?',
     'How do I book a studio class?'
   ],
   '/checkout': [
@@ -57,8 +57,8 @@ const answers = [
     text: 'Continue from your booking or kuih order to the website checkout for payment instructions. For studio bookings, the checkout page asks you to send your receipt through WhatsApp.'
   },
   {
-    keywords: ['learn', 'tutorial', 'recipe', 'game', 'belajar', 'video', 'kelas memasak'],
-    text: 'The Learn page has tutorials, learning notes, and an interactive kuih-making game with five built-in varieties: pandan, keladi, suji gula Melaka, cendol, and meat. Admins can add more kuih games. Follow each step by adding ingredients, mixing, heating, cooling, or cutting the kuih. When it is ready, choose 8×8, 9×9, or 10×10.'
+    keywords: ['learn', 'tutorial', 'recipe', 'tiktok', 'live', 'belajar', 'video', 'kelas memasak'],
+    text: 'The Learn page features learning videos uploaded by Studio Noni Talam admins alongside updates from the official Noni Talam TikTok page. When a TikTok Live session is active, a pop-up notification will appear automatically.'
   },
   {
     keywords: ['order', 'buy', 'delivery', 'pickup', 'pick up', 'kuih', 'menu', 'product', 'produk', 'beli'],
