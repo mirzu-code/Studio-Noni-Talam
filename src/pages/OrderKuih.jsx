@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabaseClient';
+import BookingProgress from '../components/BookingProgress';
 import './OrderKuih.css';
 
 // Default menu kuih jika belum ada di database atau offline fallback
@@ -86,6 +87,7 @@ export const DEFAULT_KUIH_LIST = [
 
 const OrderKuih = () => {
   const navigate = useNavigate();
+  const [orderStep, setOrderStep] = useState(1);
 
   // Menu Items from DB or Fallback
   const [menuItems, setMenuItems] = useState(DEFAULT_KUIH_LIST);
@@ -150,6 +152,30 @@ const OrderKuih = () => {
   const handleProceedPayment = (e) => {
     e.preventDefault();
 
+    if (orderStep === 1) {
+      if (!selectedKuih) {
+        alert('Sila pilih sekurang-kurangnya satu jenis kuih!');
+        return;
+      }
+      setOrderStep(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (orderStep === 2) {
+      if (!customerName.trim() || !customerPhone.trim() || !pickupDate) {
+        alert('Sila lengkapkan nama, nombor telefon dan tarikh pengambilan.');
+        return;
+      }
+      if (deliveryMethod === 'delivery' && !deliveryAddress.trim()) {
+        alert('Sila masukkan alamat penghantaran.');
+        return;
+      }
+      setOrderStep(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (!selectedKuih) {
       alert('Sila pilih sekurang-kurangnya satu jenis kuih!');
       return;
@@ -210,11 +236,12 @@ const OrderKuih = () => {
       </section>
 
       <div className="order-container">
-        <form onSubmit={handleProceedPayment}>
-          <div className="order-grid-layout">
+        <BookingProgress currentStep={orderStep} />
+        <form onSubmit={(e) => e.preventDefault()}>
+          <div className="order-grid-layout" style={{ gridTemplateColumns: '1fr' }}>
             
             {/* LEFT COLUMN: KUIH SELECTION */}
-            <div className="order-left-column">
+            {orderStep === 1 && <div className="order-left-column">
               <div className="order-step-card">
                 <div className="step-header">
                   <span className="step-num">1</span>
@@ -352,10 +379,10 @@ const OrderKuih = () => {
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
 
             {/* RIGHT COLUMN: CUSTOMER DETAILS & ORDER SUMMARY */}
-            <div className="order-right-column">
+            {orderStep === 2 && <div className="order-right-column">
               <div className="order-summary-box">
                 <h3>Ringkasan Tempahan</h3>
 
@@ -485,17 +512,54 @@ const OrderKuih = () => {
                   <span className="total-val-highlight">RM {totalPrice.toFixed(2)}</span>
                 </div>
 
-                <button type="submit" className="proceed-checkout-btn">
-                  Teruskan ke Pembayaran (RM {totalPrice.toFixed(2)}) ➔
-                </button>
+                <div className="order-wizard-actions">
+                  <button type="button" className="order-back-btn" onClick={() => setOrderStep(1)}>Kembali</button>
+                  <button type="button" className="proceed-checkout-btn" onClick={handleProceedPayment}>
+                    Semak Tempahan ➔
+                  </button>
+                </div>
 
                 <p className="secure-badge">
-                  🔒 Bayaran selamat & resit rasmi dikeluarkan serta-merta melalui FPX, DuitNow QR & Touch 'n Go.
+                  Arahan bayaran dipaparkan pada langkah seterusnya. Tempahan disahkan selepas bukti bayaran disemak.
                 </p>
               </div>
-            </div>
+            </div>}
 
           </div>
+
+          {orderStep === 1 && (
+            <div className="order-wizard-actions">
+              <button type="button" className="proceed-checkout-btn" onClick={handleProceedPayment}>
+                Teruskan ke Butiran Tempahan ➔
+              </button>
+            </div>
+          )}
+
+          {orderStep === 3 && (
+            <section className="order-step-card order-review-card">
+              <div className="step-header">
+                <span className="step-num">3</span>
+                <div>
+                  <h2>Semak Tempahan Anda</h2>
+                  <p>Pastikan maklumat betul sebelum memilih kaedah bayaran.</p>
+                </div>
+              </div>
+              <div className="order-review-details">
+                <p><strong>Kuih:</strong> {selectedKuih?.name} ({selectedKuih?.hasSizeOptions ? selectedSize : 'Standard'}) x {quantity}</p>
+                <p><strong>Tarikh & waktu:</strong> {pickupDate} · {pickupTime}</p>
+                <p><strong>Pelanggan:</strong> {customerName} · {customerPhone}</p>
+                <p><strong>Kaedah terima:</strong> {deliveryMethod === 'delivery' ? `Penghantaran — ${deliveryAddress}` : 'Ambil sendiri di Studio Tampoi, JB'}</p>
+                {notes && <p><strong>Nota:</strong> {notes}</p>}
+                <p className="order-review-total">Jumlah: RM {totalPrice.toFixed(2)}</p>
+              </div>
+              <div className="order-wizard-actions">
+                <button type="button" className="order-back-btn" onClick={() => setOrderStep(2)}>Kembali</button>
+                <button type="button" className="proceed-checkout-btn" onClick={handleProceedPayment}>
+                  Teruskan ke Pembayaran ➔
+                </button>
+              </div>
+            </section>
+          )}
         </form>
       </div>
     </div>

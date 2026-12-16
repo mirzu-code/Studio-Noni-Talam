@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabaseClient';
+import BookingProgress from '../components/BookingProgress';
 import './Studio.css';
 
 const Studio = () => {
   const navigate = useNavigate();
+  const [bookingStep, setBookingStep] = useState(1);
 
   // Booking Details
   const [selectedPackage, setSelectedPackage] = useState(null);
@@ -52,11 +54,17 @@ const Studio = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const { data: bookingsData, error: bookingsError } = await supabase
-          .from('bookings')
-          .select('*');
-        if (!bookingsError && bookingsData) {
-          setExistingBookings(bookingsData);
+        const { data: slotsData, error: slotsError } = await supabase
+          .from('booking_slot_availability')
+          .select('bookingDate, bookingTime, booked_pax');
+        if (slotsError) {
+          console.error('Error fetching booking slot availability:', slotsError);
+        } else if (slotsData) {
+          setExistingBookings(slotsData.map(slot => ({
+            bookingDate: slot.bookingDate,
+            bookingTime: slot.bookingTime,
+            package: { pax: slot.booked_pax }
+          })));
         }
 
         const { data: testimonialsData, error: testimonialsError } = await supabase
@@ -71,31 +79,6 @@ const Studio = () => {
     };
 
     fetchData();
-
-    // Subscribe to bookings changes
-    const bookingsChannel = supabase
-      .channel('public:bookings')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'bookings' },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            setExistingBookings((prev) => {
-              if (prev.some((b) => b.orderId === payload.new.orderId || b.id === payload.new.id)) return prev;
-              return [...prev, payload.new];
-            });
-          } else if (payload.eventType === 'UPDATE') {
-            setExistingBookings((prev) =>
-              prev.map((b) => (b.orderId === payload.new.orderId || b.id === payload.new.id ? payload.new : b))
-            );
-          } else if (payload.eventType === 'DELETE') {
-            setExistingBookings((prev) =>
-              prev.filter((b) => b.orderId !== payload.old.orderId && b.id !== payload.old.id)
-            );
-          }
-        }
-      )
-      .subscribe();
 
     // Subscribe to testimonials changes
     const testimonialsChannel = supabase
@@ -123,7 +106,6 @@ const Studio = () => {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(bookingsChannel);
       supabase.removeChannel(testimonialsChannel);
     };
   }, []);
@@ -166,6 +148,7 @@ const Studio = () => {
   };
 
   const selectedPax = packages.find(p => p.id === selectedPackage)?.pax || 0;
+  const selectedBookingPackage = packages.find(p => p.id === selectedPackage);
 
   const isSlotFull = (time) => {
     return getPaxBooked(time) >= MAX_PAX_PER_SLOT;
@@ -178,14 +161,41 @@ const Studio = () => {
 
   const handleProceedToPayment = (e) => {
     e.preventDefault();
+
+    if (bookingStep === 1) {
+      if (!selectedPackage) return alert('Sila pilih pakej terlebih dahulu.');
+      setBookingStep(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (bookingStep === 2) {
+      if (!bookingDate || !bookingTime) {
+        return alert('Sila pilih tarikh dan waktu sesi.');
+      }
+      if (!canFitPackage(bookingTime)) {
+        return alert('Tidak cukup tempat untuk pakej ini. Sila pilih slot waktu yang lain.');
+      }
+      setBookingStep(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (bookingStep === 3) {
+      if (!customerName.trim()) return alert('Sila masukkan nama anda.');
+      if (!customerPhone || !isValidPhone(customerPhone)) {
+        setPhoneError('Sila masukkan nombor WhatsApp yang sah (contoh: 0123456789 atau +60123456789).');
+        return;
+      }
+      setPhoneError('');
+      setBookingStep(4);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (!selectedPackage || !bookingDate || !bookingTime) {
       return alert('Sila pilih pakej, tarikh, dan waktu untuk meneruskan.');
     }
-    if (!customerPhone || !isValidPhone(customerPhone)) {
-      setPhoneError('Sila masukkan nombor WhatsApp yang sah (contoh: 0123456789 atau +60123456789).');
-      return;
-    }
-    setPhoneError('');
     if (!canFitPackage(bookingTime)) {
       return alert(`Tidak cukup tempat untuk pakej ini. Sila pilih slot waktu yang lain.`);
     }
@@ -258,8 +268,13 @@ const Studio = () => {
       </section>
 
       <div className="studio-container animate-fade-in">
+        <BookingProgress
+          currentStep={bookingStep}
+          steps={['Pakej', 'Jadual', 'Butiran', 'Semakan', 'Bayaran', 'Selesai']}
+        />
         <form onSubmit={handleProceedToPayment}>
-          <h2 
+          {bookingStep === 1 && <>
+          <h2
             className="studio-section-title" 
             onDoubleClick={() => navigate('/admin')}
             style={{ cursor: 'pointer' }}
@@ -280,7 +295,9 @@ const Studio = () => {
               </div>
             ))}
           </div>
+          </>}
 
+          {bookingStep === 2 && <>
           <h2 className="studio-section-title">Jadualkan Sesi Anda</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem', marginBottom: '2rem' }}>
             <div>
@@ -331,7 +348,9 @@ const Studio = () => {
               </div>
             </div>
           </div>
+          </>}
 
+          {bookingStep === 3 && <>
           <h2 className="studio-section-title">Detail Anda</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
             <div className="studio-form-group">
@@ -356,10 +375,54 @@ const Studio = () => {
               {phoneError && <p style={{ color: '#DC2626', marginTop: '0.5rem', fontSize: '0.9rem' }}>{phoneError}</p>}
             </div>
           </div>
+          </>}
 
-          <button type="submit" className="studio-btn" disabled={!selectedPackage || !bookingDate || !bookingTime}>
-            Teruskan ke Pembayaran
-          </button>
+          {bookingStep === 4 && (
+            <section className="order-step-card order-review-card">
+              <div className="step-header">
+                <span className="step-num">4</span>
+                <div>
+                  <h2>Semak Tempahan Studio</h2>
+                  <p>Pastikan maklumat sesi dan pelanggan betul sebelum pembayaran.</p>
+                </div>
+              </div>
+              <div className="order-review-details">
+                <p><strong>Pakej:</strong> {selectedBookingPackage?.title} ({selectedBookingPackage?.pax} orang)</p>
+                <p><strong>Tarikh & waktu:</strong> {bookingDate} · {bookingTime}</p>
+                <p><strong>Pelanggan:</strong> {customerName} · {customerPhone}</p>
+                <p className="order-review-total">Jumlah: RM {selectedBookingPackage?.price.toFixed(2)}</p>
+              </div>
+            </section>
+          )}
+
+          <div className="order-wizard-actions">
+            {bookingStep > 1 && (
+              <button
+                type="button"
+                className="order-back-btn"
+                onClick={() => setBookingStep(step => step - 1)}
+              >
+                Kembali
+              </button>
+            )}
+            {bookingStep < 4 && (
+              <button
+                type="submit"
+                className="studio-btn"
+                disabled={
+                  (bookingStep === 1 && !selectedPackage) ||
+                  (bookingStep === 2 && (!bookingDate || !bookingTime))
+                }
+              >
+                {bookingStep === 1 ? 'Teruskan ke Jadual' : bookingStep === 2 ? 'Teruskan ke Butiran' : 'Semak Tempahan'}
+              </button>
+            )}
+            {bookingStep === 4 && (
+              <button type="submit" className="studio-btn">
+                Teruskan ke Pembayaran
+              </button>
+            )}
+          </div>
         </form>
 
         <hr style={{ margin: '4rem 0', border: 'none', borderTop: '1px solid #E2E8F0' }} />

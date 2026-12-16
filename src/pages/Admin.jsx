@@ -7,9 +7,10 @@ import AdminLearningTab from '../components/AdminLearningTab';
 const statusBadge = (status) => {
   const styles = {
     approved:  { background: '#ECFDF5', color: '#065F46', border: '1px solid #10B981' },
+    pending:   { background: '#FFFBEB', color: '#92400E', border: '1px solid #F59E0B' },
     cancelled: { background: '#FEF2F2', color: '#991B1B', border: '1px solid #EF4444' },
   };
-  const s = styles[status] || styles.approved;
+  const s = styles[status] || styles.pending;
   return (
     <span style={{ ...s, padding: '2px 10px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase' }}>
       {status}
@@ -246,12 +247,13 @@ const Admin = () => {
   // ─── Booking Actions ───────────────────────────────────────────────────────
   const updateBookingStatus = async (orderId, newStatus) => {
     try {
+      const paymentStatus = newStatus === 'approved' ? 'paid' : 'cancelled';
       const { error } = await supabase
         .from('bookings')
-        .update({ status: newStatus })
+        .update({ status: newStatus, paymentStatus })
         .eq('orderId', orderId);
       if (error) throw error;
-      setBookings(prev => prev.map(b => b.orderId === orderId ? { ...b, status: newStatus } : b));
+      setBookings(prev => prev.map(b => b.orderId === orderId ? { ...b, status: newStatus, paymentStatus } : b));
     } catch (err) {
       console.error('Error updating booking status:', err);
     }
@@ -542,18 +544,19 @@ const Admin = () => {
                               )}
                             </td>
                             <td style={{ padding: '0.8rem', fontWeight: 'bold', color: '#047857' }}>RM {(typeof b.total === 'number' ? b.total.toFixed(2) : b.total)}</td>
-                            <td style={{ padding: '0.8rem' }}>{statusBadge(b.status || 'approved')}</td>
+                            <td style={{ padding: '0.8rem' }}>{statusBadge(b.status || 'pending')}</td>
                             <td style={{ padding: '0.8rem' }}>
                               <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                {b.status !== 'cancelled' ? (
+                                {b.status !== 'cancelled' && (
                                   <button onClick={() => updateBookingStatus(b.orderId, 'cancelled')}
                                     style={{ background: '#EF4444', color: 'white', border: 'none', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 'bold' }}>
                                     ✗ Batal
                                   </button>
-                                ) : (
+                                )}
+                                {b.status !== 'approved' && (
                                   <button onClick={() => updateBookingStatus(b.orderId, 'approved')}
                                     style={{ background: '#10B981', color: 'white', border: 'none', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 'bold' }}>
-                                    ↩ Sahkan
+                                    ✓ Sahkan Bayaran
                                   </button>
                                 )}
                                 <button onClick={() => deleteBooking(b.orderId)}

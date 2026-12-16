@@ -580,6 +580,14 @@
   box-shadow: 0 6px 20px rgba(4, 120, 87, 0.45);
 }
 
+.order-wizard-actions .proceed-checkout-btn {
+  flex: 2;
+}
+
+.order-wizard-actions .order-back-btn {
+  flex: 1;
+}
+
 .secure-badge {
   font-size: 0.75rem;
   color: #64748B;

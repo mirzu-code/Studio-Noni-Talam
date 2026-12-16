@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import emailjs from '@emailjs/browser';
 import { supabase } from '../../supabaseClient';
+import BookingProgress from '../components/BookingProgress';
 import './Studio.css'; // Reuse styles
 
 // ─── EmailJS Configuration ──────────────────────────────────────────────────
@@ -127,21 +128,20 @@ const Checkout = () => {
       customerPhone,
       paymentMethod: paymentMethod.toUpperCase(),
       total: orderPrice,
-      status: 'approved',
+      status: 'pending',
+      paymentStatus: 'pending',
     };
 
     // Retry insert (max 3 attempts) and request the inserted record
     let savedBooking = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const { data, error } = await supabase
+        const { error } = await supabase
           .from('bookings')
-          .insert([newBooking])
-          .select('*')
-          .single();
+          .insert([newBooking]);
 
-        if (!error && data) {
-          savedBooking = data;
+        if (!error) {
+          savedBooking = newBooking;
           break;
         }
 
@@ -209,7 +209,7 @@ const Checkout = () => {
         total_amount: `RM ${receiptData.total.toFixed(2)}`,
         booking_time_submitted: receiptData.date,
         // Additional flag to indicate final confirmation
-        status: 'completed',
+        status: 'pending_confirmation',
       };
       emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, ownerEmailParams, EMAILJS_PUBLIC_KEY)
         .then(() => console.log('Owner email sent successfully.'))
@@ -224,6 +224,12 @@ const Checkout = () => {
       </section>
 
       <div className="studio-container animate-fade-in" style={{ marginTop: '-2rem' }}>
+        <BookingProgress
+          currentStep={isKuihOrder ? (step === 2 ? 4 : 5) : (step === 2 ? 5 : 6)}
+          steps={isKuihOrder
+            ? ['Pilih', 'Butiran', 'Semakan', 'Bayaran', 'Selesai']
+            : ['Pakej', 'Jadual', 'Butiran', 'Semakan', 'Bayaran', 'Selesai']}
+        />
         
         {step === 2 && (
           <div>
@@ -276,7 +282,7 @@ const Checkout = () => {
                 <div style={{ display: 'flex', gap: '1rem' }}>
                   <Link to="/" className="studio-btn" style={{ background: '#94A3B8', flex: 1, textDecoration: 'none', textAlign: 'center' }}>Kembali</Link>
                   <button type="button" onClick={handleCompletePayment} className="studio-btn" style={{ flex: 2 }} disabled={paymentMethod === 'card'}>
-                    Sahkan & Dapatkan Resit
+                    Saya Telah Membayar & Hantar Tempahan
                   </button>
                 </div>
               </>
@@ -292,8 +298,8 @@ const Checkout = () => {
         {step === 3 && receiptData && (
           <div className="studio-receipt animate-fade-in">
             <div className="receipt-header">
-              <h2>Tempahan Disahkan!</h2>
-              <p>Terima kasih kerana memilih Studio Noni Talam</p>
+            <h2>Tempahan Diterima</h2>
+            <p>Terima kasih kerana memilih Studio Noni Talam. Menunggu semakan bayaran.</p>
             </div>
             
             <div className="receipt-body">
@@ -309,6 +315,10 @@ const Checkout = () => {
                 <div className="receipt-row">
                   <span style={{ color: '#64748b' }}>Kaedah Pembayaran:</span>
                   <strong>{receiptData.paymentMethod}</strong>
+                </div>
+                <div className="receipt-row">
+                  <span style={{ color: '#64748b' }}>Status Bayaran:</span>
+                  <strong>Menunggu pengesahan admin</strong>
                 </div>
               </div>
 
@@ -345,14 +355,14 @@ const Checkout = () => {
               )}
 
               <div className="receipt-total">
-                <span>Jumlah Dibayar</span>
+                <span>Jumlah Tempahan</span>
                 <span className="amount">RM {receiptData.total.toFixed(2)}</span>
               </div>
 
               <div style={{ background: '#ECFDF5', padding: '1.5rem', borderRadius: '8px', border: '1px solid #10B981', marginTop: '2rem', textAlign: 'center' }}>
-                <h4 style={{ color: '#047857', marginBottom: '0.5rem' }}>Langkah Akhir!</h4>
+                <h4 style={{ color: '#047857', marginBottom: '0.5rem' }}>Tempahan Direkodkan</h4>
                 <p style={{ fontSize: '0.9rem', marginBottom: '1rem', color: '#065F46' }}>
-                  Sila hantar resit anda ke WhatsApp kami untuk memuktamadkan tempahan studio anda.
+                  Tempahan anda sedang menunggu semakan bayaran. Hantar bukti bayaran ke WhatsApp untuk pengesahan akhir.
                 </p>
                 <a 
                   href={`https://wa.me/${ADMIN_WHATSAPP}?text=${generateWhatsAppMessage(receiptData.orderId)}`} 
