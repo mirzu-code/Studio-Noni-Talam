@@ -21,6 +21,7 @@ const Checkout = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('qr');
   const [receiptData, setReceiptData] = useState(null);
+  const [stripeReturnError, setStripeReturnError] = useState('');
 
   // Admin WhatsApp
   const ADMIN_WHATSAPP = '60183168944';
@@ -34,31 +35,20 @@ const Checkout = () => {
     { id: 4, title: 'Package 4', pax: 4, price: 300, icon: '👨‍👩‍👧‍👦' },
   ];
 
-  // If accessed directly without state, redirect to studio
-  useEffect(() => {
-    if (!location.state || !location.state.selectedPackage) {
-      navigate('/');
-    }
-  }, [location, navigate]);
+  const checkoutState = location.state || {};
+  const {
+    selectedPackage,
+    bookingPackageObj,
+    orderType,
+    bookingDate,
+    bookingTime,
+    customerName,
+    customerPhone,
+    totalAmount,
+  } = checkoutState;
+  const hasCheckoutState = Boolean(selectedPackage);
+  const stripeSessionId = new URLSearchParams(location.search).get('session_id');
 
-  if (!location.state || !location.state.selectedPackage) return (
-    <div className="studio-page">
-      <section className="studio-hero" style={{ padding: '3rem 2rem' }}>
-        <h1 className="animate-fade-up" style={{ fontSize: '2.5rem' }}>Akses Ditolak</h1>
-      </section>
-      <div className="studio-container animate-fade-in" style={{ textAlign: 'center', padding: '3rem 2rem' }}>
-        <p style={{ fontSize: '1.2rem', color: '#64748b', marginBottom: '1.5rem' }}>
-          Anda perlu membuat tempahan terlebih dahulu untuk melihat resit.
-        </p>
-        <Link to="/" className="studio-btn">
-          Kembali ke Pejabat Utama
-        </Link>
-      </div>
-    </div>
-  );
-
-  const { selectedPackage, bookingPackageObj, orderType, bookingDate, bookingTime, customerName, customerPhone, totalAmount } = location.state;
-  
   // Either use custom passed package object (e.g. from OrderKuih) or lookup by ID (from Studio)
   const pack = bookingPackageObj || packages.find(p => p.id === selectedPackage) || {
     title: typeof selectedPackage === 'string' ? selectedPackage : `Pakej #${selectedPackage}`,
@@ -67,8 +57,45 @@ const Checkout = () => {
     icon: '🧁'
   };
 
-  const isKuihOrder = orderType === 'kuih_order' || pack.orderType === 'kuih_order';
+  const isKuihOrder = orderType === 'kuih_order' ||
+    pack.orderType === 'kuih_order' ||
+    receiptData?.orderType === 'kuih_order' ||
+    receiptData?.package?.orderType === 'kuih_order';
   const orderPrice = typeof pack.price === 'number' ? pack.price : (totalAmount || 0);
+
+  useEffect(() => {
+    if (!hasCheckoutState && !stripeSessionId) navigate('/');
+  }, [hasCheckoutState, navigate, stripeSessionId]);
+
+  useEffect(() => {
+    if (!stripeSessionId) return undefined;
+    let active = true;
+    setIsProcessing(true);
+    setStripeReturnError('');
+
+    fetch(`/api/confirm-checkout-session?session_id=${encodeURIComponent(stripeSessionId)}`)
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Pembayaran belum dapat disahkan.');
+        return result;
+      })
+      .then((result) => {
+        if (active) {
+          setReceiptData(result.booking);
+          setStep(3);
+        }
+      })
+      .catch((error) => {
+        if (active) setStripeReturnError(error.message);
+      })
+      .finally(() => {
+        if (active) setIsProcessing(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [stripeSessionId]);
 
   const generateWhatsAppMessage = (orderId) => {
     let message = isKuihOrder 
@@ -126,11 +153,13 @@ const Checkout = () => {
       bookingTime,
       customerName,
       customerPhone,
-      paymentMethod: paymentMethod.toUpperCase(),
+      paymentMethod: paymentMethod === 'stripe' ? 'STRIPE' : paymentMethod.toUpperCase(),
       total: orderPrice,
       status: 'pending',
       paymentStatus: 'pending',
     };
+    const checkoutToken = paymentMethod === 'stripe' ? crypto.randomUUID() : null;
+    if (checkoutToken) newBooking.checkoutToken = checkoutToken;
 
     // Retry insert (max 3 attempts) and request the inserted record
     let savedBooking = null;
@@ -146,6 +175,12 @@ const Checkout = () => {
         }
 
         console.error('Insert error:', error);
+        if (error?.code === 'PGRST204') {
+          alert('Skema Supabase belum dikemas kini. Jalankan migrasi SQL tempahan dan Stripe di Supabase SQL Editor, kemudian cuba lagi.');
+          setIsProcessing(false);
+          return;
+        }
+
         // Duplicate key – generate a new orderId and retry
         if (error?.message?.toLowerCase().includes('duplicate key')) {
           newBooking.orderId = generateOrderId();
@@ -168,6 +203,29 @@ const Checkout = () => {
       setIsProcessing(false);
       return;
     }
+
+    if (paymentMethod === 'stripe') {
+      try {
+        const response = await fetch('/api/create-checkout-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: savedBooking.orderId, checkoutToken }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Gagal membuka Stripe Checkout.');
+        if (typeof result.url !== 'string' || !result.url.startsWith('https://checkout.stripe.com/')) {
+          throw new Error('Stripe tidak memulangkan pautan pembayaran yang sah.');
+        }
+        window.location.assign(result.url);
+        return;
+      } catch (error) {
+        console.error('Unable to start Stripe Checkout:', error);
+        alert(error.message || 'Gagal memulakan pembayaran Stripe. Sila cuba lagi.');
+        setIsProcessing(false);
+        return;
+      }
+    }
+
     // Send email to admin only after a successful insert
     const emailParams = {
       to_email: 'ammarizzu14@gmail.com',
@@ -206,16 +264,34 @@ const Checkout = () => {
         booking_date: receiptData.bookingDate,
         booking_time: receiptData.bookingTime,
         payment_method: receiptData.paymentMethod,
-        total_amount: `RM ${receiptData.total.toFixed(2)}`,
+        total_amount: `RM ${Number(receiptData.total).toFixed(2)}`,
         booking_time_submitted: receiptData.date,
         // Additional flag to indicate final confirmation
-        status: 'pending_confirmation',
+        status: receiptData.paymentStatus === 'paid' ? 'paid' : 'pending_confirmation',
       };
       emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, ownerEmailParams, EMAILJS_PUBLIC_KEY)
         .then(() => console.log('Owner email sent successfully.'))
         .catch((err) => console.error('Failed to send owner email:', err));
     }
   }, [step, receiptData]);
+
+  if (!hasCheckoutState && !stripeSessionId) {
+    return (
+      <div className="studio-page">
+        <section className="studio-hero" style={{ padding: '3rem 2rem' }}>
+          <h1 className="animate-fade-up" style={{ fontSize: '2.5rem' }}>Akses Ditolak</h1>
+        </section>
+        <div className="studio-container animate-fade-in" style={{ textAlign: 'center', padding: '3rem 2rem' }}>
+          <p style={{ fontSize: '1.2rem', color: '#64748b', marginBottom: '1.5rem' }}>
+            Anda perlu membuat tempahan terlebih dahulu untuk melihat resit.
+          </p>
+          <Link to="/" className="studio-btn">
+            Kembali ke Halaman Utama
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="studio-page">
@@ -224,14 +300,32 @@ const Checkout = () => {
       </section>
 
       <div className="studio-container animate-fade-in" style={{ marginTop: '-2rem' }}>
-        <BookingProgress
-          currentStep={isKuihOrder ? (step === 2 ? 4 : 5) : (step === 2 ? 5 : 6)}
-          steps={isKuihOrder
-            ? ['Pilih', 'Butiran', 'Semakan', 'Bayaran', 'Selesai']
-            : ['Pakej', 'Jadual', 'Butiran', 'Semakan', 'Bayaran', 'Selesai']}
-        />
+        {(!stripeSessionId || receiptData) && (
+          <BookingProgress
+            currentStep={isKuihOrder ? (step === 2 ? 4 : 5) : (step === 2 ? 5 : 6)}
+            steps={isKuihOrder
+              ? ['Pilih', 'Butiran', 'Semakan', 'Bayaran', 'Selesai']
+              : ['Pakej', 'Jadual', 'Butiran', 'Semakan', 'Bayaran', 'Selesai']}
+          />
+        )}
+
+        {stripeSessionId && isProcessing && (
+          <div role="status" style={{ textAlign: 'center', padding: '3rem 0' }}>
+            <h2>Mengesahkan pembayaran Stripe...</h2>
+            <p>Sila tunggu sementara resit tempahan dimuatkan.</p>
+          </div>
+        )}
+        {stripeSessionId && !isProcessing && stripeReturnError && (
+          <div role="alert" style={{ textAlign: 'center', padding: '2rem', color: '#991B1B' }}>
+            <h2>Pengesahan pembayaran belum berjaya</h2>
+            <p>{stripeReturnError}</p>
+            <Link to="/" className="studio-btn" style={{ marginTop: '1rem', textDecoration: 'none' }}>
+              Kembali ke Halaman Utama
+            </Link>
+          </div>
+        )}
         
-        {step === 2 && (
+        {!stripeSessionId && step === 2 && (
           <div>
             <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
               <h2 className="studio-section-title">Lengkapkan Pembayaran Anda</h2>
@@ -246,7 +340,7 @@ const Checkout = () => {
                   <div className={`payment-method ${paymentMethod === 'qr' ? 'selected' : ''}`} onClick={() => setPaymentMethod('qr')}>QR Pay (DuitNow)</div>
                   <div className={`payment-method ${paymentMethod === 'fpx' ? 'selected' : ''}`} onClick={() => setPaymentMethod('fpx')}>FPX / Pemindahan Bank</div>
                   <div className={`payment-method ${paymentMethod === 'tng' ? 'selected' : ''}`} onClick={() => setPaymentMethod('tng')}>Touch 'n Go eWallet</div>
-                  <div className={`payment-method ${paymentMethod === 'card' ? 'selected' : ''}`} onClick={() => setPaymentMethod('card')}>Kad Kredit / Debit</div>
+                  <div className={`payment-method ${paymentMethod === 'stripe' ? 'selected' : ''}`} onClick={() => setPaymentMethod('stripe')}>Kad Kredit / Debit (Stripe)</div>
                 </div>
 
                 <div style={{ background: '#F8FAFC', padding: '2rem', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '2rem', textAlign: 'center' }}>
@@ -272,17 +366,18 @@ const Checkout = () => {
                       <h2 style={{ margin: '1rem 0' }}>018-316 8944</h2>
                     </>
                   )}
-                  {paymentMethod === 'card' && (
-                    <div style={{ background: '#FEF3C7', color: '#92400E', padding: '1rem', borderRadius: '8px' }}>
-                      <p>Pintu gerbang pembayaran kad memerlukan integrasi. Sila gunakan QR Pay, FPX, atau TnG buat sementara ini.</p>
+                  {paymentMethod === 'stripe' && (
+                    <div style={{ background: '#EFF6FF', color: '#1E40AF', padding: '1rem', borderRadius: '8px' }}>
+                      <h3 style={{ marginBottom: '0.5rem' }}>Stripe Checkout</h3>
+                      <p>Anda akan dibawa ke halaman pembayaran Stripe yang selamat untuk membayar menggunakan kad.</p>
                     </div>
                   )}
                 </div>
 
                 <div style={{ display: 'flex', gap: '1rem' }}>
-                  <Link to="/" className="studio-btn" style={{ background: '#94A3B8', flex: 1, textDecoration: 'none', textAlign: 'center' }}>Kembali</Link>
-                  <button type="button" onClick={handleCompletePayment} className="studio-btn" style={{ flex: 2 }} disabled={paymentMethod === 'card'}>
-                    Saya Telah Membayar & Hantar Tempahan
+                  <Link to={isKuihOrder ? '/tempah-kuih' : '/'} className="studio-btn" style={{ background: '#94A3B8', flex: 1, textDecoration: 'none', textAlign: 'center' }}>Kembali</Link>
+                  <button type="button" onClick={handleCompletePayment} className="studio-btn" style={{ flex: 2 }}>
+                    {paymentMethod === 'stripe' ? 'Bayar dengan Stripe' : 'Saya Telah Membayar & Hantar Tempahan'}
                   </button>
                 </div>
               </>
@@ -299,7 +394,11 @@ const Checkout = () => {
           <div className="studio-receipt animate-fade-in">
             <div className="receipt-header">
             <h2>Tempahan Diterima</h2>
-            <p>Terima kasih kerana memilih Studio Noni Talam. Menunggu semakan bayaran.</p>
+            <p>
+              {receiptData.paymentStatus === 'paid'
+                ? 'Pembayaran telah disahkan. Terima kasih kerana memilih Studio Noni Talam.'
+                : 'Terima kasih kerana memilih Studio Noni Talam. Menunggu semakan bayaran.'}
+            </p>
             </div>
             
             <div className="receipt-body">
@@ -314,11 +413,11 @@ const Checkout = () => {
                 </div>
                 <div className="receipt-row">
                   <span style={{ color: '#64748b' }}>Kaedah Pembayaran:</span>
-                  <strong>{receiptData.paymentMethod}</strong>
+                  <strong>{receiptData.paymentMethod === 'STRIPE' ? 'Stripe' : receiptData.paymentMethod}</strong>
                 </div>
                 <div className="receipt-row">
                   <span style={{ color: '#64748b' }}>Status Bayaran:</span>
-                  <strong>Menunggu pengesahan admin</strong>
+                  <strong>{receiptData.paymentStatus === 'paid' ? 'Berjaya' : 'Menunggu pengesahan admin'}</strong>
                 </div>
               </div>
 
@@ -356,24 +455,33 @@ const Checkout = () => {
 
               <div className="receipt-total">
                 <span>Jumlah Tempahan</span>
-                <span className="amount">RM {receiptData.total.toFixed(2)}</span>
+                <span className="amount">RM {Number(receiptData.total).toFixed(2)}</span>
               </div>
 
-              <div style={{ background: '#ECFDF5', padding: '1.5rem', borderRadius: '8px', border: '1px solid #10B981', marginTop: '2rem', textAlign: 'center' }}>
-                <h4 style={{ color: '#047857', marginBottom: '0.5rem' }}>Tempahan Direkodkan</h4>
-                <p style={{ fontSize: '0.9rem', marginBottom: '1rem', color: '#065F46' }}>
-                  Tempahan anda sedang menunggu semakan bayaran. Hantar bukti bayaran ke WhatsApp untuk pengesahan akhir.
-                </p>
-                <a 
-                  href={`https://wa.me/${ADMIN_WHATSAPP}?text=${generateWhatsAppMessage(receiptData.orderId)}`} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="studio-btn"
-                  style={{ textDecoration: 'none', display: 'inline-block', background: '#25D366' }}
-                >
-                  Hantar Resit melalui WhatsApp
-                </a>
-              </div>
+              {receiptData.paymentStatus === 'paid' ? (
+                <div style={{ background: '#ECFDF5', padding: '1.5rem', borderRadius: '8px', border: '1px solid #10B981', marginTop: '2rem', textAlign: 'center' }}>
+                  <h4 style={{ color: '#047857', marginBottom: '0.5rem' }}>Pembayaran Berjaya</h4>
+                  <p style={{ fontSize: '0.9rem', color: '#065F46' }}>
+                    Pembayaran Stripe telah disahkan dan tempahan anda telah direkodkan.
+                  </p>
+                </div>
+              ) : (
+                <div style={{ background: '#ECFDF5', padding: '1.5rem', borderRadius: '8px', border: '1px solid #10B981', marginTop: '2rem', textAlign: 'center' }}>
+                  <h4 style={{ color: '#047857', marginBottom: '0.5rem' }}>Tempahan Direkodkan</h4>
+                  <p style={{ fontSize: '0.9rem', marginBottom: '1rem', color: '#065F46' }}>
+                    Tempahan anda sedang menunggu semakan bayaran. Hantar bukti bayaran ke WhatsApp untuk pengesahan akhir.
+                  </p>
+                  <a
+                    href={`https://wa.me/${ADMIN_WHATSAPP}?text=${generateWhatsAppMessage(receiptData.orderId)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="studio-btn"
+                    style={{ textDecoration: 'none', display: 'inline-block', background: '#25D366' }}
+                  >
+                    Hantar Resit melalui WhatsApp
+                  </a>
+                </div>
+              )}
               <div style={{ marginTop: '1rem', textAlign: 'center' }}>
                 <Link to="/" style={{ color: '#059669', fontWeight: 'bold', textDecoration: 'none' }}>Kembali ke Halaman Utama</Link>
               </div>
