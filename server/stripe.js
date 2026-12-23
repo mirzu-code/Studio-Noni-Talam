@@ -25,24 +25,23 @@ export class PaymentError extends Error {
 function getSupabaseConfig() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) {
-    throw new Error('Missing server-side Supabase configuration.');
-  }
+  if (!url) throw new PaymentError(503, 'SUPABASE_URL belum ditetapkan pada server.');
+  if (!serviceKey) throw new PaymentError(503, 'SUPABASE_SERVICE_ROLE_KEY belum ditetapkan pada server.');
   return { url: url.replace(/\/+$/, ''), serviceKey };
 }
 
 function getStripeSecret() {
   const secret = process.env.STRIPE_SECRET_KEY;
-  if (!secret) throw new Error('Missing Stripe secret key.');
+  if (!secret) throw new PaymentError(503, 'STRIPE_SECRET_KEY belum ditetapkan pada server.');
   return secret;
 }
 
 export function getAppBaseUrl() {
   const value = process.env.APP_BASE_URL;
-  if (!value) throw new Error('Missing APP_BASE_URL.');
+  if (!value) throw new PaymentError(503, 'APP_BASE_URL belum ditetapkan pada server.');
   const url = new URL(value);
   if (!['http:', 'https:'].includes(url.protocol)) {
-    throw new Error('APP_BASE_URL must use HTTP or HTTPS.');
+    throw new PaymentError(503, 'APP_BASE_URL mesti menggunakan HTTP atau HTTPS.');
   }
   return url.origin;
 }

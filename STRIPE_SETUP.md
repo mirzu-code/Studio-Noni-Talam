@@ -8,9 +8,15 @@ Set these in Vercel Project Settings → Environment Variables. Use test-mode va
 - `STRIPE_WEBHOOK_SECRET`: endpoint signing secret (`whsec_...`).
 - `SUPABASE_URL`: the Supabase project URL.
 - `SUPABASE_SERVICE_ROLE_KEY`: the Supabase service-role key. Keep it server-only; never add a `VITE_` prefix.
-- `APP_BASE_URL`: the public site URL, for example `https://studio-noni-talam.vercel.app`.
+- `APP_BASE_URL`: `https://studio-noni-talam.vercel.app`.
 
 For local development with Vercel Functions, use `vercel dev` and put these values in `.env.local` based on `.env.example`. Vite's `npm run dev` alone does not run the `/api` functions. Never commit `.env.local` or share secret keys in chat.
+
+The app creates these return URLs automatically:
+
+- Payment success: `https://studio-noni-talam.vercel.app/checkout?session_id={CHECKOUT_SESSION_ID}`
+- Kuih payment cancellation: `https://studio-noni-talam.vercel.app/tempah-kuih?payment=cancelled`
+- Studio payment cancellation: `https://studio-noni-talam.vercel.app/?payment=cancelled`
 
 ## Database
 
@@ -24,9 +30,9 @@ The final migration adds the private checkout token and Stripe session reference
 
 ## Stripe webhook
 
-In Stripe Dashboard → Developers → Webhooks, add:
+In Stripe Dashboard → Developers → Webhooks, add this endpoint:
 
-`https://<your-site-domain>/api/stripe-webhook`
+`https://studio-noni-talam.vercel.app/api/stripe-webhook`
 
 Subscribe to:
 
